@@ -62,7 +62,7 @@ class SupabaseDispatchPlanStore:
             f"""
             select
               ranking.profile, ranking.marketplace, ranking.stable_key, ranking.item_id,
-              ranking.product_cat_id, ranking.primary_subniche, ranking.commercial_score,
+              catalog.product_cat_id, ranking.primary_subniche, ranking.commercial_score,
               ranking.sales_count, ranking.rating, catalog.selection_mode,
               ranking.product_name, ranking.offer_link, ranking.image_url, ranking.price,
               ranking.reference_price, ranking.score_reasons, ranking.rank_profile,
