@@ -28,6 +28,7 @@ def test_natalino_cleaning_removes_identity_sports_and_generic_false_positives()
     candidates, removed = MODULE._classify_and_deduplicate(rows)
 
     assert [row["itemId"] for row in candidates] == [1]
+    assert candidates[0]["subniches"] == '["natalino"]'
     assert {row["rejection_reason"] for row in removed} == {
         "identity_false_positive",
         "sports_or_helmet_false_positive",
@@ -93,3 +94,25 @@ def test_natalino_enriched_catalog_fails_closed_below_392(tmp_path: Path) -> Non
 
 def test_rejection_reason_accepts_a_clear_christmas_object() -> None:
     assert MODULE._rejection_reason("guirlanda de natal artesanal") is None
+
+
+def test_operational_row_rejects_rating_below_import_floor() -> None:
+    valid, missing = MODULE._validate_operational_row(
+        {
+            "itemId": "1",
+            "productName": "Arvore de Natal",
+            "productLink": "https://shopee.test/p/1",
+            "offerLink": "https://shopee.test/o/1",
+            "imageUrl": "https://shopee.test/i/1.jpg",
+            "price": "10",
+            "sales": "10",
+            "ratingStar": "4.4",
+            "commission": "1",
+            "commissionRate": "0.1",
+        }
+    )
+
+    assert valid is True
+    assert MODULE._rating_meets_floor(
+        {"ratingStar": "4.4"}
+    ) is False

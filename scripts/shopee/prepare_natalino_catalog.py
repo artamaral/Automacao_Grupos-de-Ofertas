@@ -13,6 +13,7 @@ import json
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,7 @@ MINIMUM_NATAL_ITEMS = 392
 PROFILE = "feminino"
 MARKETPLACE = "shopee"
 SUBNICHE = "natalino"
+MINIMUM_RATING = Decimal("4.5")
 
 POSITIVE_TERMS = (
     "natal",
@@ -121,6 +123,9 @@ def run(argv: Sequence[str] | None = None) -> int:
             row = dict(candidate)
             row.update(enriched.get(item_id, {}))
             valid, missing = _validate_operational_row(row)
+            if valid and not _rating_meets_floor(row):
+                valid = False
+                missing = ("ratingStar_below_4_5",)
             if valid:
                 ready.append(_project_ready_row(row))
             else:
@@ -220,7 +225,7 @@ def _classify_and_deduplicate(
                 "profile": PROFILE,
                 "marketplace": MARKETPLACE,
                 "itemId": item_id,
-                "subniches": SUBNICHE,
+                "subniches": json.dumps([SUBNICHE], ensure_ascii=False),
                 "primary_subniche": SUBNICHE,
                 "selection_mode": "user_defined",
                 "selection_bucket": "natalino_fixed",
@@ -265,6 +270,14 @@ def _validate_operational_row(row: Mapping[str, Any]) -> tuple[bool, tuple[str, 
     return not missing, missing
 
 
+def _rating_meets_floor(row: Mapping[str, Any]) -> bool:
+    value = _first_value(row, ("ratingStar", "rating", "rating_star"))
+    try:
+        return Decimal(str(value)) >= MINIMUM_RATING
+    except (InvalidOperation, ValueError):
+        return False
+
+
 def _project_ready_row(row: Mapping[str, Any]) -> dict[str, Any]:
     projected = dict(row)
     aliases = {
@@ -288,7 +301,7 @@ def _project_ready_row(row: Mapping[str, Any]) -> dict[str, Any]:
         {
             "profile": PROFILE,
             "marketplace": MARKETPLACE,
-            "subniches": SUBNICHE,
+            "subniches": json.dumps([SUBNICHE], ensure_ascii=False),
             "primary_subniche": SUBNICHE,
             "selection_mode": "user_defined",
             "selection_bucket": "natalino_fixed",
