@@ -4,6 +4,8 @@ Arquivo oficial para classificação de `subniches` no `catalog_cleaning_harness
 
 ## Regra operacional
 
+- A versao `feminino_v2_20261130` inclui explicitamente o subniche operacional `natalino` para o bloco suplementar de Natal.
+
 - Não criar novos subniches durante a execução da limpeza.
 - Novas palavras-chave podem ser associadas somente aos subniches já listados em `allowed_subniches`.
 - Se uma palavra-chave não existir no arquivo-base, registrar em `unmapped_source_keywords` e revisar a taxonomia antes da próxima execução.

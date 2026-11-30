@@ -288,20 +288,32 @@ def select_productcatid_refresh_candidates(
     quotas: Sequence[ProductCategoryQuota],
     limit: int | None = None,
     daily_total: int | None = None,
+    supplemental_subniche_quotas: Mapping[str, int] | None = None,
 ) -> list[DiscoveryCandidate]:
     """Prioritize refresh coverage for isolated productCatId and user-defined pools."""
     allowed = {quota.product_cat_id: quota.daily_quantity for quota in quotas}
     productcatid_slots = sum(allowed.values())
-    resolved_daily_total = productcatid_slots if daily_total is None else daily_total
-    if resolved_daily_total < productcatid_slots:
+    supplemental = {
+        str(subniche): int(quantity)
+        for subniche, quantity in (supplemental_subniche_quotas or {}).items()
+        if int(quantity) > 0
+    }
+    supplemental_slots = sum(supplemental.values())
+    resolved_daily_total = (
+        productcatid_slots + supplemental_slots
+        if daily_total is None
+        else daily_total
+    )
+    if resolved_daily_total < productcatid_slots + supplemental_slots:
         raise CandidateRefreshError("daily total cannot be below productCatId quota total")
     resolved_limit = resolved_daily_total if limit is None else limit
     if resolved_limit < resolved_daily_total:
         raise CandidateRefreshError("productCatId refresh limit cannot be below daily total")
-    user_defined_slots = resolved_daily_total - productcatid_slots
+    user_defined_slots = resolved_daily_total - productcatid_slots - supplemental_slots
     grouped: dict[int, list[DiscoveryCandidate]] = defaultdict(list)
     productcatid_candidates: list[DiscoveryCandidate] = []
     user_defined_candidates: list[DiscoveryCandidate] = []
+    supplemental_candidates: list[DiscoveryCandidate] = []
     for candidate in _deduplicate_candidates(candidates):
         if (
             candidate.is_eligible
@@ -312,7 +324,10 @@ def select_productcatid_refresh_candidates(
                 if candidate.product_cat_id in allowed:
                     grouped[candidate.product_cat_id].append(candidate)
             elif candidate.selection_mode == "user_defined":
-                user_defined_candidates.append(candidate)
+                if candidate.primary_subniche in supplemental:
+                    supplemental_candidates.append(candidate)
+                else:
+                    user_defined_candidates.append(candidate)
 
     selected: list[DiscoveryCandidate] = []
     selected_ids: set[tuple[str, int]] = set()
@@ -386,6 +401,29 @@ def select_productcatid_refresh_candidates(
         user_defined_by_category[candidate.product_cat_id] += 1
         selected.append(replace(candidate, selection_bucket="user_defined_rank"))
         user_defined_added += 1
+    for subniche, quota in supplemental.items():
+        candidates_for_subniche = sorted(
+            (
+                candidate
+                for candidate in supplemental_candidates
+                if candidate.primary_subniche == subniche
+                and (candidate.marketplace, candidate.item_id) not in selected_ids
+            ),
+            key=lambda item: (
+                _priority(item),
+                -(item.commercial_score or Decimal("0")),
+                item.item_id,
+            ),
+        )
+        chosen = candidates_for_subniche[:quota]
+        if len(chosen) != quota:
+            raise CandidateRefreshError(
+                f"insufficient candidates for supplemental quota {subniche}: "
+                f"missing {quota - len(chosen)}"
+            )
+        for candidate in chosen:
+            selected_ids.add((candidate.marketplace, candidate.item_id))
+            selected.append(replace(candidate, selection_bucket="natalino_fixed"))
     reserve_limit = resolved_limit - len(selected)
     if reserve_limit > 0:
         reserve_candidates = sorted(

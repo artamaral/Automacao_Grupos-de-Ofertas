@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -68,12 +69,14 @@ CALCADOS_DAILY_QUOTAS = {
 def test_feminino_policy_closes_daily_and_weekly_totals() -> None:
     policy = load_daily_planning_policy(POLICY_PATH)
 
-    assert policy.items_per_window == 10
+    assert policy.items_per_window == 17
     assert policy.schedule_hours == tuple(range(8, 22))
-    assert policy.daily_total_items == 140
+    assert policy.daily_total_items == 238
     assert sum(policy.fixed_daily_quotas.values()) == 124
     assert sum(policy.weekly_rotation_quotas.values()) == 112
     assert policy.rotation_items_per_day == 16
+    assert policy.supplemental_daily_quotas == {"natalino": 98}
+    assert sum(policy.fixed_daily_quotas.values()) + policy.rotation_items_per_day == 140
     assert sum(
         policy.fixed_daily_quotas[group] for group in MODA_FIXED_GROUPS
     ) == 36
@@ -93,8 +96,98 @@ def test_feminino_policy_closes_daily_and_weekly_totals() -> None:
     assert set(policy.excluded_subniches) == EXCLUDED_MODA
 
 
-def test_weekly_rotation_closes_every_day_and_preserves_weekly_quota() -> None:
+def test_natalino_supplemental_block_adds_98_items_without_touching_base() -> None:
     policy = load_daily_planning_policy(POLICY_PATH)
+    candidates = _candidates_for_policy(_legacy_policy(), extra_per_subniche=6)
+    candidates.extend(
+        replace(
+            _candidate(subniche="natalino", item_id=700_000 + index),
+            selection_mode="user_defined",
+            refresh_status="FRESH",
+        )
+        for index in range(98)
+    )
+
+    plan = plan_daily_dispatches(
+        candidates,
+        policy=policy,
+        planned_date=date(2026, 8, 13),
+    )
+
+    assert len(plan) == 238
+    assert len({item.candidate.item_id for item in plan}) == 238
+    assert sum(item.candidate.primary_subniche == "natalino" for item in plan) == 98
+    assert sum(item.selection_bucket == "natalino_fixed" for item in plan) == 98
+    assert sum(item.selection_bucket == "fixed_daily" for item in plan) == 124
+    assert sum(item.selection_bucket == "weekly_rotation" for item in plan) == 16
+    for hour in range(8, 22):
+        window = [item for item in plan if item.planned_hour == hour]
+        assert len(window) == 17
+        assert [item.slot_sequence for item in window] == list(range(1, 18))
+        assert sum(item.candidate.primary_subniche == "natalino" for item in window) == 7
+        assert all(
+            item.candidate.primary_subniche == "natalino"
+            for item in window[10:]
+        )
+
+
+def test_natalino_hybrid_requires_fresh_user_defined_items_without_productcatid() -> None:
+    policy = load_daily_planning_policy(POLICY_PATH)
+    quotas = load_product_category_quotas(
+        Path("config/shopee_productcatid_quotas_feminino.csv")
+    )
+    candidates: list[DispatchCandidate] = []
+    item_id = 1
+    for quota in quotas:
+        for _ in range(quota.daily_quantity):
+            candidates.append(
+                _candidate(
+                    subniche=f"productcatid:{quota.product_cat_id}",
+                    item_id=item_id,
+                )
+            )
+            candidates[-1] = replace(
+                candidates[-1],
+                selection_mode="productCatId",
+                product_cat_id=quota.product_cat_id,
+            )
+            item_id += 1
+    for index in range(62):
+        candidates.append(
+            replace(
+                _candidate(subniche="feminino-geral", item_id=10_000 + index),
+                selection_mode="user_defined",
+                product_cat_id=200_000 + index // 3,
+            )
+        )
+    for index in range(98):
+        candidates.append(
+            replace(
+                _candidate(subniche="natalino", item_id=20_000 + index),
+                selection_mode="user_defined",
+                product_cat_id=None,
+                refresh_status="FRESH",
+            )
+        )
+
+    plan = plan_productcatid_dispatches(
+        candidates,
+        quotas=quotas,
+        policy=policy,
+        planned_date=date(2026, 8, 13),
+    )
+
+    assert len(plan) == 238
+    assert sum(item.selection_bucket == "natalino_fixed" for item in plan) == 98
+    assert all(
+        item.selection_reason == "user_defined:natalino_fixed"
+        for item in plan
+        if item.selection_bucket == "natalino_fixed"
+    )
+
+
+def test_weekly_rotation_closes_every_day_and_preserves_weekly_quota() -> None:
+    policy = _legacy_policy()
     monday = date(2026, 8, 10)
     weekly = Counter()
 
@@ -111,7 +204,7 @@ def test_weekly_rotation_closes_every_day_and_preserves_weekly_quota() -> None:
 
 
 def test_daily_plan_builds_ideal_editorial_distribution_without_fallback() -> None:
-    policy = load_daily_planning_policy(POLICY_PATH)
+    policy = _legacy_policy()
     candidates = _candidates_for_policy(policy, extra_per_subniche=6)
 
     plan = plan_daily_dispatches(
@@ -175,7 +268,7 @@ def test_daily_plan_builds_ideal_editorial_distribution_without_fallback() -> No
 
 
 def test_moda_publication_group_selects_by_score_without_subniche_bonus() -> None:
-    policy = load_daily_planning_policy(POLICY_PATH)
+    policy = _legacy_policy()
     candidates = _candidates_for_policy(policy, extra_per_subniche=6)
     candidates = [
         item
@@ -221,7 +314,7 @@ def test_moda_publication_group_selects_by_score_without_subniche_bonus() -> Non
 
 
 def test_daily_plan_redistributes_shortfall_inside_fixed_class() -> None:
-    policy = load_daily_planning_policy(POLICY_PATH)
+    policy = _legacy_policy()
     candidates = _candidates_for_policy(policy, extra_per_subniche=2)
     missing_subniche = "bolsas-e-carteiras"
     candidates = [
@@ -249,7 +342,7 @@ def test_daily_plan_redistributes_shortfall_inside_fixed_class() -> None:
 
 
 def test_daily_plan_fills_rotation_shortfall_from_top_general_score() -> None:
-    policy = load_daily_planning_policy(POLICY_PATH)
+    policy = _legacy_policy()
     candidates = []
     for quota_index, (quota_key, quota) in enumerate(
         policy.fixed_daily_quotas.items(),
@@ -287,7 +380,7 @@ def test_daily_plan_fills_rotation_shortfall_from_top_general_score() -> None:
 
 
 def test_excluded_moda_subniches_never_enter_plan_even_with_high_scores() -> None:
-    policy = load_daily_planning_policy(POLICY_PATH)
+    policy = _legacy_policy()
     candidates = _candidates_for_policy(policy, extra_per_subniche=6)
     for index, subniche in enumerate(EXCLUDED_MODA, start=1):
         candidates.append(
@@ -415,7 +508,7 @@ def test_productcatid_plan_fills_category_shortfall_from_top_general_score() -> 
 
 
 def test_hybrid_feminino_matrix_builds_78_productcatid_and_62_user_defined() -> None:
-    policy = load_daily_planning_policy(POLICY_PATH)
+    policy = _legacy_policy()
     quotas = load_product_category_quotas(
         Path("config/shopee_productcatid_quotas_feminino.csv")
     )
@@ -620,6 +713,16 @@ def test_hybrid_plan_does_not_relax_user_defined_category_cap() -> None:
             policy=policy,
             planned_date=date(2026, 9, 11),
         )
+
+
+def _legacy_policy() -> DailyPlanningPolicy:
+    policy = load_daily_planning_policy(POLICY_PATH)
+    return replace(
+        policy,
+        items_per_window=10,
+        daily_total_items=140,
+        supplemental_daily_quotas={},
+    )
 
 
 def _candidates_for_policy(policy, *, extra_per_subniche: int) -> list[DispatchCandidate]:

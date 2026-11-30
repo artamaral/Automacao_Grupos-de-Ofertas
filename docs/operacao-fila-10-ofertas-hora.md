@@ -1,4 +1,4 @@
-# Operacao da fila: 10 ofertas por hora
+# Operacao da fila: 17 ofertas por hora
 
 Estado operacional atualizado em 2026-08-26 para o grupo `grupo-ofertas-feminino`.
 
@@ -8,11 +8,17 @@ A janela de publicacao permanece das 08:00 as 21:00 em `America/Sao_Paulo`, com 
 
 A capacidade operacional passa a ser:
 
-- 10 ofertas por execucao/hora;
+- 17 ofertas por execucao/hora;
 - 14 execucoes por dia;
-- 140 ofertas planejadas por dia;
-- `slot_sequence` de 1 a 10 por hora;
-- `daily_sequence` de 1 a 140 por dia.
+- 238 ofertas planejadas por dia;
+- `slot_sequence` de 1 a 17 por hora;
+- `daily_sequence` de 1 a 238 por dia.
+
+Os slots 1 a 10 preservam o bloco feminino existente. Os slots 11 a 17 sao
+reservados ao subniche `natalino`, com 98 itens por dia. A quota natalina usa
+`itemId`/`user_defined`, exige itens `FRESH` e nao faz fallback para o bloco
+feminino comum; o gate local exige 392 itens unicos para quatro dias de
+cooldown.
 
 O Supabase continua sendo a fonte de verdade da fila, atraves de `offers.daily_dispatch_plan` e da view operacional consumida pelo n8n.
 
@@ -25,7 +31,7 @@ return [
   {
     json: {
       dry_run: false,
-      limit: 10,
+      limit: 17,
       profile: 'feminino',
       marketplace: 'shopee',
       target: 'grupo-ofertas-feminino',
@@ -44,7 +50,7 @@ return [
 A mudanca funcional em relacao ao estado anterior e somente:
 
 ```text
-limit: 8 -> limit: 10
+limit: 10 -> limit: 17
 ```
 
 O limite deve permanecer dentro da validacao ja existente do workflow (`1..20`).
@@ -59,9 +65,9 @@ Esta documentacao registra o estado esperado para futuras auditorias e para evit
 
 ## Relacao com o daily dispatch plan
 
-O planner diario deve gerar 140 registros para o perfil `feminino` / marketplace `shopee`, distribuindo 10 registros em cada hora de 08 a 21.
+O planner diario deve gerar 238 registros para o perfil `feminino` / marketplace `shopee`, distribuindo 17 registros em cada hora de 08 a 21.
 
-O sender n8n nao define a composicao editorial da fila. Ele consome a janela planejada e o parametro `limit=10` permite consumir os 10 slots previstos para a hora corrente.
+O sender n8n nao define a composicao editorial da fila. Ele consome a janela planejada e o parametro `limit=17` permite consumir os 17 slots previstos para a hora corrente.
 
 A distribuicao editorial, quotas por subnicho, rotacao e fallback permanecem fora do n8n e sao definidos pelo planner/configuracao de selecao.
 
@@ -69,8 +75,8 @@ A distribuicao editorial, quotas por subnicho, rotacao e fallback permanecem for
 
 Depois de uma execucao horaria normal, a verificacao esperada no Supabase e:
 
-- ate 10 registros da hora consumidos/confirmados conforme resultado do envio;
-- `slot_sequence` podendo chegar a 10;
-- ausencia do padrao sistematico de slots 9 e 10 permanecendo `planned` por causa de limite do sender.
+- ate 17 registros da hora consumidos/confirmados conforme resultado do envio;
+- `slot_sequence` podendo chegar a 17;
+- ausencia do padrao sistematico de slots 11 a 17 permanecendo `planned` por causa de limite do sender.
 
 Nao recuperar manualmente janelas de horarios ja encerrados apenas por causa da alteracao de capacidade. A mudanca vale para as execucoes seguintes.

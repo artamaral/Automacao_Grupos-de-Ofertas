@@ -307,6 +307,7 @@ def run_candidate_refresh(
             quotas=productcatid_quotas,
             limit=discovery_limit,
             daily_total=sum(strategy.required_daily_quotas.values()),
+            supplemental_subniche_quotas=strategy.supplemental_daily_quotas,
         )
     else:
         discovery_candidates = select_ranked_refresh_candidates(

@@ -93,7 +93,7 @@ items = 1
 [[policies]]
 slug = "feminino"
 niche = "feminino"
-total_items = 10
+total_items = 17
 max_zero_sales_items = 4
 minimum_daily_runs = 14
 cooldown_hours_default = 24
@@ -101,10 +101,13 @@ cooldown_hours_default = 24
 publication_cooldown_operational_days = 4
 evidence = "catalogs/clean/feminino/clean_catalog_rating_4_8_plus.csv"
 planning_mode = "daily_persisted"
-daily_total_items = 140
+daily_total_items = 238
 rotation_items_per_day = 16
 schedule_hours = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
 max_items_per_subniche_per_window = 2
+supplemental_daily_quotas = [
+  { subniche = "natalino", items = 98 },
+]
 timezone = "America/Sao_Paulo"
 excluded_subniches = [
   "moda-evangelica",

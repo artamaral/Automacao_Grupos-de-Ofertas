@@ -24,9 +24,9 @@ TIMER_NAME = "shopee-candidate-refresh.timer"
 PROFILE = "feminino"
 MARKETPLACE = "shopee"
 LOOKBACK_AFTER_BRT = "06:30"
-EXPECTED_DAILY_PLAN_SLOTS = 140
+EXPECTED_DAILY_PLAN_SLOTS = 238
 FIRST_DISPATCH_HOUR = 8
-EXPECTED_FIRST_WINDOW_READY = 10
+EXPECTED_FIRST_WINDOW_READY = 17
 
 
 @dataclass(frozen=True)
@@ -297,7 +297,9 @@ def main() -> int:
                 problems.append("duration/elapsed_seconds ausente")
             # no_node/failed são issues OPERACIONAIS a monitorar sempre
             if no_node > 0:
-                problems.append(f"{no_node} itens no_node (produtos sem nó na API — limpar/analisar)")
+                problems.append(
+                    f"{no_node} itens no_node (produtos sem nó na API — limpar/analisar)"
+                )
             if failed > 0:
                 problems.append(f"{failed} refreshes com falha técnica")
 

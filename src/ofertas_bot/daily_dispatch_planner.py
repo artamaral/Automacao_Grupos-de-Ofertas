@@ -50,6 +50,7 @@ class DailyPlanningPolicy:
     max_items_per_subniche_per_window: int
     fixed_daily_quotas: dict[str, int]
     weekly_rotation_quotas: dict[str, int]
+    supplemental_daily_quotas: dict[str, int] = field(default_factory=dict)
     publication_groups: dict[str, tuple[str, ...]] = field(default_factory=dict)
     excluded_subniches: tuple[str, ...] = ()
     window_family_quotas: tuple[WindowFamilyQuota, ...] = ()
@@ -87,6 +88,11 @@ def load_daily_planning_policy(
         rotation = _quota_map(
             item.get("weekly_rotation_quotas"), "weekly_rotation_quotas"
         )
+        supplemental = _quota_map(
+            item.get("supplemental_daily_quotas", []),
+            "supplemental_daily_quotas",
+            allow_empty=True,
+        )
         publication_groups = _publication_group_map(item.get("publication_groups"))
         excluded_subniches = _string_tuple(
             item.get("excluded_subniches"),
@@ -105,6 +111,7 @@ def load_daily_planning_policy(
             ),
             fixed_daily_quotas=fixed,
             weekly_rotation_quotas=rotation,
+            supplemental_daily_quotas=supplemental,
             publication_groups=publication_groups,
             excluded_subniches=excluded_subniches,
             window_family_quotas=window_family_quotas,
@@ -122,12 +129,26 @@ def validate_daily_planning_policy(policy: DailyPlanningPolicy) -> None:
     if policy.items_per_window * len(policy.schedule_hours) != policy.daily_total_items:
         raise DispatchPlanningError("daily total must match windows times items per window")
     fixed_total = sum(policy.fixed_daily_quotas.values())
-    if fixed_total + policy.rotation_items_per_day != policy.daily_total_items:
+    supplemental_total = sum(policy.supplemental_daily_quotas.values())
+    if (
+        fixed_total + policy.rotation_items_per_day + supplemental_total
+        != policy.daily_total_items
+    ):
         raise DispatchPlanningError("fixed and rotation daily quotas must match daily total")
     if sum(policy.weekly_rotation_quotas.values()) != policy.rotation_items_per_day * 7:
         raise DispatchPlanningError("weekly rotation quota must fill seven daily rotations")
     if set(policy.fixed_daily_quotas) & set(policy.weekly_rotation_quotas):
         raise DispatchPlanningError("fixed and rotation subniches must be disjoint")
+    if (
+        set(policy.supplemental_daily_quotas)
+        & (set(policy.fixed_daily_quotas) | set(policy.weekly_rotation_quotas))
+    ):
+        raise DispatchPlanningError("supplemental subniches must be disjoint from base quotas")
+    if supplemental_total:
+        if supplemental_total % len(policy.schedule_hours) != 0:
+            raise DispatchPlanningError(
+                "supplemental daily quotas must divide evenly across schedule windows"
+            )
     if policy.max_items_per_subniche_per_window <= 0:
         raise DispatchPlanningError("window subniche cap must be positive")
     for key, subniches in policy.publication_groups.items():
@@ -191,9 +212,18 @@ def plan_daily_dispatches(
         if item.profile == policy.profile and item.marketplace == policy.marketplace
         and item.primary_subniche not in policy.excluded_subniches
     ]
+    supplemental_subniches = set(policy.supplemental_daily_quotas)
+    base_eligible = [
+        item for item in eligible if item.primary_subniche not in supplemental_subniches
+    ]
     by_subniche: dict[str, deque[DispatchCandidate]] = {}
-    for subniche, items in _group_candidates(eligible).items():
+    for subniche, items in _group_candidates(base_eligible).items():
         by_subniche[subniche] = deque(items)
+    supplemental_by_subniche = {
+        subniche: deque(items)
+        for subniche, items in _group_candidates(eligible).items()
+        if subniche in supplemental_subniches
+    }
 
     selected: list[tuple[DispatchCandidate, str, str]] = []
     used_keys: set[str] = set()
@@ -255,11 +285,35 @@ def plan_daily_dispatches(
             for candidate in selected_fallback
         )
 
+    for quota_key, quota in policy.supplemental_daily_quotas.items():
+        chosen = _take_quota_candidates(
+            supplemental_by_subniche,
+            policy=policy,
+            quota_key=quota_key,
+            count=quota,
+            used_keys=used_keys,
+        )
+        if len(chosen) != quota:
+            raise DispatchPlanningError(
+                f"insufficient candidates for supplemental quota {quota_key}: "
+                f"missing {quota - len(chosen)}"
+            )
+        selected.extend(
+            (candidate, "natalino_fixed", f"user_defined:{quota_key}_fixed")
+            for candidate in chosen
+        )
+
     if len(selected) != policy.daily_total_items:
         raise DispatchPlanningError(
             f"daily plan must contain {policy.daily_total_items} items, got {len(selected)}"
         )
 
+    if policy.supplemental_daily_quotas:
+        return _sequence_supplemental_windows(
+            selected,
+            policy=policy,
+            planned_date=planned_date,
+        )
     return _sequence_windows(selected, policy=policy, planned_date=planned_date)
 
 
@@ -280,7 +334,13 @@ def plan_productcatid_dispatches(
         raise DispatchPlanningError(
             "productCatId quotas cannot exceed the policy daily total"
         )
-    user_defined_slots = policy.daily_total_items - productcatid_slots
+    supplemental_total = sum(policy.supplemental_daily_quotas.values())
+    base_daily_total = policy.daily_total_items - supplemental_total
+    if productcatid_slots > base_daily_total:
+        raise DispatchPlanningError(
+            "productCatId quotas cannot consume supplemental daily slots"
+        )
+    user_defined_slots = base_daily_total - productcatid_slots
 
     productcatid_candidates: list[DispatchCandidate] = []
     user_defined_candidates: list[DispatchCandidate] = []
@@ -296,7 +356,11 @@ def plan_productcatid_dispatches(
                 productcatid_candidates.append(candidate)
                 if candidate.product_cat_id in quota_map:
                     candidates_by_category[candidate.product_cat_id].append(candidate)
-            elif candidate.selection_mode == "user_defined":
+            elif (
+                candidate.selection_mode == "user_defined"
+                and candidate.primary_subniche
+                not in policy.supplemental_daily_quotas
+            ):
                 user_defined_candidates.append(candidate)
 
     selected_by_category: dict[int, deque[DispatchCandidate]] = {}
@@ -389,7 +453,7 @@ def plan_productcatid_dispatches(
             item.item_id,
         ),
     ):
-        if len(selected) == policy.daily_total_items:
+        if len(selected) == base_daily_total:
             break
         if candidate.stable_key in used_keys or candidate.product_cat_id is None:
             continue
@@ -415,13 +479,110 @@ def plan_productcatid_dispatches(
         )
     if len(used_keys) != len(selected):
         raise DispatchPlanningError("daily plan contains duplicate stable_key")
+    supplemental_selected: list[tuple[DispatchCandidate, str, str]] = []
+    if policy.supplemental_daily_quotas:
+        supplemental_candidates = sorted(
+            (
+                candidate
+                for candidate in candidates
+                if candidate.profile == policy.profile
+                and candidate.marketplace == policy.marketplace
+                and candidate.selection_mode == "user_defined"
+                and candidate.primary_subniche in policy.supplemental_daily_quotas
+                and candidate.rating is not None
+                and candidate.rating >= Decimal("4.5")
+                and candidate.refresh_status == "FRESH"
+            ),
+            key=lambda item: (
+                -item.commercial_score,
+                -item.sales_count,
+                -(item.rating or Decimal(0)),
+                item.item_id,
+            ),
+        )
+        for quota_key, quota in policy.supplemental_daily_quotas.items():
+            chosen = [
+                candidate
+                for candidate in supplemental_candidates
+                if candidate.primary_subniche == quota_key
+                and candidate.stable_key not in used_keys
+            ][:quota]
+            if len(chosen) != quota:
+                raise DispatchPlanningError(
+                    f"insufficient FRESH supplemental candidates for {quota_key}: "
+                    f"missing {quota - len(chosen)}"
+                )
+            used_keys.update(candidate.stable_key for candidate in chosen)
+            supplemental_selected.extend(
+                (candidate, "natalino_fixed", f"user_defined:{quota_key}_fixed")
+                for candidate in chosen
+            )
+    selected.extend(supplemental_selected)
     if len(selected) != policy.daily_total_items:
         raise DispatchPlanningError("hybrid plan does not contain the daily total")
+    if len(used_keys) != len(selected):
+        raise DispatchPlanningError("daily plan contains duplicate stable_key")
+    if policy.supplemental_daily_quotas:
+        return _sequence_supplemental_windows(
+            selected,
+            policy=policy,
+            planned_date=planned_date,
+        )
     return _sequence_productcatid_windows(
         selected,
         policy=policy,
         planned_date=planned_date,
     )
+
+
+def _sequence_supplemental_windows(
+    selected: list[tuple[DispatchCandidate, str, str]],
+    *,
+    policy: DailyPlanningPolicy,
+    planned_date: date,
+) -> list[PlannedDispatch]:
+    supplemental_total = sum(policy.supplemental_daily_quotas.values())
+    supplemental_per_window = supplemental_total // len(policy.schedule_hours)
+    base_per_window = policy.items_per_window - supplemental_per_window
+    base = [
+        entry
+        for entry in selected
+        if entry[1] != "natalino_fixed"
+    ]
+    supplemental = [
+        entry
+        for entry in selected
+        if entry[1] == "natalino_fixed"
+    ]
+    if len(base) != base_per_window * len(policy.schedule_hours):
+        raise DispatchPlanningError("base block does not fill its reserved windows")
+    if len(supplemental) != supplemental_per_window * len(policy.schedule_hours):
+        raise DispatchPlanningError("supplemental block does not fill its reserved windows")
+
+    planned: list[PlannedDispatch] = []
+    daily_sequence = 0
+    for window_index, hour in enumerate(policy.schedule_hours):
+        window_entries = (
+            base[window_index * base_per_window : (window_index + 1) * base_per_window]
+            + supplemental[
+                window_index
+                * supplemental_per_window : (window_index + 1) * supplemental_per_window
+            ]
+        )
+        for slot_index, (candidate, bucket, reason) in enumerate(window_entries, start=1):
+            daily_sequence += 1
+            planned.append(
+                PlannedDispatch(
+                    candidate=candidate,
+                    selection_bucket=bucket,
+                    selection_reason=reason,
+                    planned_date=planned_date,
+                    planned_hour=hour,
+                    slot_sequence=slot_index,
+                    daily_sequence=daily_sequence,
+                )
+            )
+    return planned
 
 
 def _sequence_productcatid_windows(
@@ -747,8 +908,13 @@ def _resolve_quota_subniches(
     return policy.publication_groups.get(quota_key, (quota_key,))
 
 
-def _quota_map(raw: object, field: str) -> dict[str, int]:
-    if not isinstance(raw, list) or not raw:
+def _quota_map(
+    raw: object,
+    field: str,
+    *,
+    allow_empty: bool = False,
+) -> dict[str, int]:
+    if not isinstance(raw, list) or (not raw and not allow_empty):
         raise DispatchPlanningError(f"{field} must contain quotas")
     quotas: dict[str, int] = {}
     for item in raw:

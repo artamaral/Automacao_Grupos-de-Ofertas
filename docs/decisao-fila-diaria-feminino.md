@@ -93,3 +93,18 @@ Um plano pode ser regenerado enquanto todos os seus slots estiverem em
 `planned`. Depois que o consumo comecar, a substituicao do dia e bloqueada.
 Slots planejados podem permanecer armazenados para auditoria mesmo quando
 ficarem stale, mas deixam de aparecer como prontos para claim.
+
+## Atualizacao 2026-11-30: bloco natalino
+
+O profile `feminino` passou a reservar um bloco suplementar `natalino`, sem
+alterar as quotas do bloco existente. A fila agora fecha em 238 itens por dia:
+140 legados (10 por janela) mais 98 natalinos (7 por janela), nas mesmas 14
+janelas de 08h a 21h. O sender n8n usa `limit=17`.
+
+Os itens natalinos entram somente por `selection_mode=user_defined` e `itemId`,
+com `selection_bucket='natalino_fixed'`. A matriz de `productCatId` continua
+reservada ao bloco base. O planner exige 98 candidatos natalinos `FRESH` e
+falha sem fallback se a base valida nao atingir 392 itens unicos para quatro
+dias de cooldown. A incorporacao local e o gate de campos estao em
+`scripts/shopee/prepare_natalino_catalog.py`; importacao Supabase e deploy nao
+fazem parte desta execucao.

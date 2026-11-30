@@ -64,7 +64,7 @@ EXPECTED_SCHEDULE_CRON = "0 8-21 * * *"
 EXPECTED_WORKFLOW_TIMEZONE = "America/Sao_Paulo"
 EXPECTED_SCHEDULE_NODE = "Schedule Grupo Real"
 EXPECTED_SCHEDULE_CONTEXT_NODE = "Set Contexto Schedule Grupo"
-EXPECTED_SCHEDULE_LIMIT = 10
+EXPECTED_SCHEDULE_LIMIT = 17
 EXPECTED_SEND_DELAY_MIN = 45
 EXPECTED_SEND_DELAY_MAX = 90
 EXPECTED_LOOP_NODE = "Loop Ofertas"
@@ -93,7 +93,7 @@ LEGACY_NODE_HASHES = {
     "1": "15d198952fd47d2837db4c8cd62b6829a62cb5d43fa0eb90dee1ac97c78e2500",
     "schedule-grupo-real": "586e739d19c4df6a21a2212f8bb3449e807b28cc34a5df9fcaf1ca4c1b2c4432",
     "schedule-context-grupo-real": (
-        "eae6c888e11a7e454e3ef605b54d9173f31878891be5eed85d99b3a53e8cb671"
+        "da61f513b2a63d47ceffbad9f2f0a5e80c0bf34a9157ff7f0906e694561d7f67"
     ),
     "4": "b6a3df6df14099beb4467f60ccfaff9837a1173f11093a4b618489fea475507f",
     "prepare-batch-send": "b1f0ae87bec6f3b9cb50caa79b20fed928ce346ea53e951cef8a67176df4f795",

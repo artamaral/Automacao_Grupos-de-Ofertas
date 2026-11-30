@@ -28,6 +28,7 @@ class ProfileDistributionStrategy:
     required_daily_quotas: dict[str, int]
     refresh_weights: dict[str, int]
     discovery_weights: dict[str, int]
+    supplemental_daily_quotas: dict[str, int]
     publication_groups: dict[str, tuple[str, ...]]
     excluded_subniches: tuple[str, ...]
     window_family_quotas: tuple[WindowFamilyQuota, ...]
@@ -60,6 +61,7 @@ def resolve_profile_distribution_strategy(
             required_daily_quotas=required_daily_quotas,
             refresh_weights=dict(required_daily_quotas),
             discovery_weights=dict(required_daily_quotas),
+            supplemental_daily_quotas=dict(policy.supplemental_daily_quotas),
             publication_groups=dict(policy.publication_groups),
             excluded_subniches=policy.excluded_subniches,
             window_family_quotas=policy.window_family_quotas,
@@ -85,6 +87,7 @@ def resolve_profile_distribution_strategy(
         required_daily_quotas=dict(selection_policy.subniche_quotas),
         refresh_weights=dict(selection_policy.subniche_quotas),
         discovery_weights=dict(selection_policy.subniche_quotas),
+        supplemental_daily_quotas={},
         publication_groups={},
         excluded_subniches=(),
         window_family_quotas=(),
@@ -111,6 +114,7 @@ def _daily_required_subniche_quotas(
     for quotas in (
         policy.fixed_daily_quotas,
         weekly_rotation_daily_quotas(policy, planned_date=operational_date),
+        policy.supplemental_daily_quotas,
     ):
         required.update(
             _expand_quota_keys(

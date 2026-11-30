@@ -19,7 +19,7 @@ CALCADOS_SUBNICHES = {
 def test_feminino_taxonomy_accepts_exact_calcados_subniches() -> None:
     taxonomy = _load_taxonomy()
 
-    assert len(taxonomy["allowed_subniches"]) == 37
+    assert len(taxonomy["allowed_subniches"]) == 38
     assert CALCADOS_SUBNICHES <= set(taxonomy["allowed_subniches"])
     assert "calcados-sandal" not in taxonomy["allowed_subniches"]
 
@@ -78,6 +78,15 @@ def test_feminino_taxonomy_preserves_existing_non_calcados_mappings() -> None:
 
 def _load_taxonomy() -> dict:
     return json.loads(TAXONOMY_PATH.read_text(encoding="utf-8"))
+
+
+def test_feminino_taxonomy_maps_natalino_terms_to_single_subniche() -> None:
+    taxonomy = _load_taxonomy()
+    mappings = taxonomy["source_keyword_to_subniche"]
+
+    assert mappings["natal"] == "natalino"
+    assert mappings["arvore natal"] == "natalino"
+    assert mappings["guirlanda natal"] == "natalino"
 
 
 def _fallback_subniche(taxonomy: dict, product_name: str) -> str | None:

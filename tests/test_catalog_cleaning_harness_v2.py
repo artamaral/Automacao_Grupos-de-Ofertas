@@ -39,7 +39,8 @@ def test_feminino_taxonomy_accepts_calcados_subniches() -> None:
         "calcados-mocassim",
     }
 
-    assert len(taxonomy["allowed_subniches"]) == 37
+    assert len(taxonomy["allowed_subniches"]) == 38
+    assert "natalino" in taxonomy["allowed_subniches"]
     assert calcados <= set(taxonomy["allowed_subniches"])
 
 

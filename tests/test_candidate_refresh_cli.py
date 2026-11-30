@@ -430,7 +430,7 @@ def test_feminino_refresh_feeds_required_calcados_daily_plan(tmp_path: Path) -> 
     )
 
     assert result.report["distribution_strategy"]["planning_mode"] == "daily_persisted"
-    assert result.report["summary"]["successful_refreshes"] == 140
+    assert result.report["summary"]["successful_refreshes"] == 238
     calcados_subniches = (
         "calcados-sandalia",
         "calcados-sapatilha",

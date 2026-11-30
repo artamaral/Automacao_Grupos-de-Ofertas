@@ -69,12 +69,12 @@ def test_watchdog_reports_missing_daily_dispatch_plan() -> None:
     state = {"total_slots": 0, "first_window_ready": 0}
 
     assert watchdog.dispatch_state_problems(state) == [
-        "daily_dispatch_plan incompleto: 0/140",
-        "primeira janela sem slots prontos: 0/10",
+        "daily_dispatch_plan incompleto: 0/238",
+        "primeira janela sem slots prontos: 0/17",
     ]
 
 
 def test_watchdog_accepts_ready_daily_dispatch_plan() -> None:
-    state = {"total_slots": 140, "first_window_ready": 10}
+    state = {"total_slots": 238, "first_window_ready": 17}
 
     assert watchdog.dispatch_state_problems(state) == []
