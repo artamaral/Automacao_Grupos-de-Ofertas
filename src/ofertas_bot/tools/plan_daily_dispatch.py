@@ -40,13 +40,18 @@ def main(argv: list[str] | None = None) -> int:
         profile=args.profile,
         marketplace=args.marketplace,
     )
+    # Hybrid productCatId planning must also see user_defined candidates from
+    # supplemental quotas such as the Natalino block.
+    productcatid_only = bool(args.productcatid_matrix) and not bool(
+        policy.supplemental_daily_quotas
+    )
     store = SupabaseDispatchPlanStore.connect_from_env()
     try:
         candidates = store.load_candidates(
             profile=args.profile,
             marketplace=args.marketplace,
             planned_date=args.date,
-            productcatid_only=bool(args.productcatid_matrix),
+            productcatid_only=productcatid_only,
         )
         if args.productcatid_matrix:
             quotas = load_product_category_quotas(args.productcatid_matrix)

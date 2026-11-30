@@ -277,11 +277,13 @@ def run_candidate_refresh(
     )
 
     if productcatid_quotas is not None:
+        # The hybrid selector needs both productCatId and user_defined pools;
+        # the latter contains the supplemental Natalino quota.
         all_candidates = store.load_discovery_candidates(
             profile=profile,
             marketplace=marketplace,
             item_ids=item_ids,
-            productcatid_only=True,
+            productcatid_only=False,
         )
     else:
         all_candidates = store.load_discovery_candidates(
@@ -437,7 +439,7 @@ def run_candidate_refresh(
             profile=profile,
             marketplace=marketplace,
             item_ids=discovery_item_ids,
-            productcatid_only=True,
+            productcatid_only=False,
         )
     else:
         after_candidates = store.load_discovery_candidates(
