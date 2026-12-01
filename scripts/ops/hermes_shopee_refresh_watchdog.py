@@ -19,8 +19,8 @@ from typing import Any
 VPS_HOST = "root@76.13.237.105"
 SSH_KEY = "/opt/data/.ssh/hostinger_n8n_ed25519"
 APP_DIR = PurePosixPath("/opt/automacao_grupo_compras/app")
-SERVICE_NAME = "shopee-candidate-refresh.service"
-TIMER_NAME = "shopee-candidate-refresh.timer"
+SERVICE_NAME = "shopee-refresh-plan-tracking.service"
+TIMER_NAME = "shopee-refresh-plan-tracking.timer"
 PROFILE = "feminino"
 MARKETPLACE = "shopee"
 LOOKBACK_AFTER_BRT = "06:30"

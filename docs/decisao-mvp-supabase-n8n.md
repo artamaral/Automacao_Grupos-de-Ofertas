@@ -7,9 +7,10 @@ de ser o contrato de selecao do grupo `feminino`. A operacao atual prepara uma
 fila diaria persistida antes do n8n:
 
 ```text
-shopee-candidate-refresh.timer (06:30 BRT)
+shopee-refresh-plan-tracking.timer (06:30 BRT)
   -> refresh/rechecagem Shopee
   -> planejador de bandas e rotacao
+  -> geracao dos links de tracking Shopee
   -> offers.daily_dispatch_plan
   -> offers.v_daily_dispatch_ready
   -> n8n monta, envia e registra publication_events

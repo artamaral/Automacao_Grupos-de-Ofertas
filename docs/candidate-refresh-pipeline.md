@@ -101,11 +101,11 @@ snapshots. O n8n nao consulta o ranking nem planeja bandas: consome apenas
 - horario: 06:30 BRT, diario;
 - app path: `/opt/automacao_grupo_compras/app`;
 - n8n path: `/opt/automacao_grupo_compras/n8n`;
-- service: `shopee-candidate-refresh.service`;
-- timer: `shopee-candidate-refresh.timer`;
+- service: `shopee-refresh-plan-tracking.service`;
+- timer: `shopee-refresh-plan-tracking.timer`;
 - usuario do service: `ofertas-refresh`;
-- wrapper: `scripts/ops/run_shopee_candidate_refresh.sh`;
-- units versionados: `deploy/systemd/shopee-candidate-refresh.*`.
+- wrapper: `scripts/ops/run_shopee_refresh_plan_tracking.sh`;
+- units versionados: `deploy/systemd/shopee-refresh-plan-tracking.*`.
 
 Como a VPS esta em UTC, o timer usa timezone explicito:
 
@@ -114,7 +114,8 @@ OnCalendar=*-*-* 06:30:00 America/Sao_Paulo
 ```
 
 O wrapper usa um unico `flock` durante toda a cadeia, preserva os artefatos
-locais, executa o refresh real e, por padrao, roda um pos-processo que confirma
+locais, executa o refresh real, gera os links de tracking Shopee e, por padrao,
+roda um pos-processo que confirma
 automaticamente itens com `no_node` recorrente. Depois dessa pos-etapa, ou
 diretamente depois do refresh quando ela esta desabilitada, o wrapper persiste
 o plano de 140 slots por `product_cat_id`. Qualquer erro impede as etapas seguintes e deixa o

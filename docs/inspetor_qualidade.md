@@ -574,8 +574,8 @@ regra de ouro: somente leitura.
 - VPS: `root@76.13.237.105`.
 - SSH key no Hermes: `/opt/data/.ssh/hostinger_n8n_ed25519`.
 - App path na VPS: `/opt/automacao_grupo_compras/app`.
-- Service: `shopee-candidate-refresh.service`.
-- Timer: `shopee-candidate-refresh.timer`.
+- Service: `shopee-refresh-plan-tracking.service`.
+- Timer: `shopee-refresh-plan-tracking.timer`.
 - Artefato esperado:
   `/opt/automacao_grupo_compras/app/.data/candidate_refresh/feminino/<run_id>/run_report.json`.
 

@@ -65,14 +65,15 @@ bloco.
 O caminho operacional normal e unico e sequencial:
 
 ```text
-shopee-candidate-refresh.timer (06:30 BRT)
+shopee-refresh-plan-tracking.timer (06:30 BRT)
   -> refresh/rechecagem Shopee
   -> confirmacao automatica de no_node, quando habilitada
   -> planejamento e persistencia dos 140 slots do dia
+  -> geracao dos links de tracking Shopee
   -> n8n consome 14 janelas de 10 itens entre 08:00 e 21:00 BRT
 ```
 
-O wrapper `scripts/ops/run_shopee_candidate_refresh.sh` mantem o lock durante
+O wrapper `scripts/ops/run_shopee_refresh_plan_tracking.sh` mantem o lock durante
 toda a cadeia. Qualquer falha interrompe as etapas seguintes e faz o service
 terminar com erro. Nao existe um segundo cron para o planejador.
 
