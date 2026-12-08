@@ -293,15 +293,28 @@ def plan_daily_dispatches(
             count=quota,
             used_keys=used_keys,
         )
-        if len(chosen) != quota:
-            raise DispatchPlanningError(
-                f"insufficient candidates for supplemental quota {quota_key}: "
-                f"missing {quota - len(chosen)}"
-            )
         selected.extend(
             (candidate, "natalino_fixed", f"user_defined:{quota_key}_fixed")
             for candidate in chosen
         )
+        missing = quota - len(chosen)
+        if missing:
+            fallback = _fallback_candidates(by_subniche, None, used_keys)
+            if len(fallback) < missing:
+                raise DispatchPlanningError(
+                    f"insufficient candidates for supplemental quota {quota_key}: "
+                    f"missing {missing - len(fallback)}"
+                )
+            fallback = fallback[:missing]
+            used_keys.update(candidate.stable_key for candidate in fallback)
+            selected.extend(
+                (
+                    candidate,
+                    "natalino_fixed",
+                    f"user_defined:{quota_key}_fallback",
+                )
+                for candidate in fallback
+            )
 
     if len(selected) != policy.daily_total_items:
         raise DispatchPlanningError(
@@ -507,16 +520,47 @@ def plan_productcatid_dispatches(
                 if candidate.primary_subniche == quota_key
                 and candidate.stable_key not in used_keys
             ][:quota]
-            if len(chosen) != quota:
-                raise DispatchPlanningError(
-                    f"insufficient FRESH supplemental candidates for {quota_key}: "
-                    f"missing {quota - len(chosen)}"
-                )
             used_keys.update(candidate.stable_key for candidate in chosen)
             supplemental_selected.extend(
                 (candidate, "natalino_fixed", f"user_defined:{quota_key}_fixed")
                 for candidate in chosen
             )
+            missing = quota - len(chosen)
+            if missing:
+                fallback_candidates = sorted(
+                    (
+                        candidate
+                        for candidate in candidates
+                        if candidate.profile == policy.profile
+                        and candidate.marketplace == policy.marketplace
+                        and candidate.primary_subniche
+                        not in policy.supplemental_daily_quotas
+                        and candidate.rating is not None
+                        and candidate.rating >= Decimal("4.5")
+                        and candidate.refresh_status == "FRESH"
+                        and candidate.stable_key not in used_keys
+                    ),
+                    key=lambda item: (
+                        -item.commercial_score,
+                        -item.sales_count,
+                        -(item.rating or Decimal(0)),
+                        item.item_id,
+                    ),
+                )[:missing]
+                if len(fallback_candidates) != missing:
+                    raise DispatchPlanningError(
+                        f"insufficient FRESH supplemental candidates for {quota_key}: "
+                        f"missing {missing - len(fallback_candidates)}"
+                    )
+                used_keys.update(candidate.stable_key for candidate in fallback_candidates)
+                supplemental_selected.extend(
+                    (
+                        candidate,
+                        "natalino_fixed",
+                        f"user_defined:{quota_key}_fallback",
+                    )
+                    for candidate in fallback_candidates
+                )
     selected.extend(supplemental_selected)
     if len(selected) != policy.daily_total_items:
         raise DispatchPlanningError("hybrid plan does not contain the daily total")

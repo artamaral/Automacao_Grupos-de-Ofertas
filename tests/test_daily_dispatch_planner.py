@@ -186,6 +186,54 @@ def test_natalino_hybrid_requires_fresh_user_defined_items_without_productcatid(
     )
 
 
+def test_natalino_hybrid_fills_shortfall_with_general_fresh_candidate() -> None:
+    policy = DailyPlanningPolicy(
+        profile="feminino",
+        marketplace="shopee",
+        items_per_window=3,
+        schedule_hours=(8,),
+        daily_total_items=3,
+        rotation_items_per_day=0,
+        max_items_per_subniche_per_window=3,
+        fixed_daily_quotas={"compat": 1},
+        weekly_rotation_quotas={},
+        supplemental_daily_quotas={"natalino": 2},
+    )
+    quotas = (ProductCategoryQuota(10, 1),)
+    candidates = [
+        replace(
+            _candidate(item_id=1, subniche="compat"),
+            selection_mode="productCatId",
+            product_cat_id=10,
+            refresh_status="FRESH",
+        ),
+        replace(
+            _candidate(item_id=2, subniche="natalino"),
+            selection_mode="user_defined",
+            primary_subniche="natalino",
+            product_cat_id=None,
+            refresh_status="FRESH",
+        ),
+        replace(
+            _candidate(item_id=3, subniche="compat"),
+            selection_mode="productCatId",
+            product_cat_id=11,
+            refresh_status="FRESH",
+        ),
+    ]
+
+    plan = plan_productcatid_dispatches(
+        candidates,
+        quotas=quotas,
+        policy=policy,
+        planned_date=date(2026, 8, 13),
+    )
+
+    assert len(plan) == 3
+    assert sum(item.candidate.primary_subniche == "natalino" for item in plan) == 1
+    assert any(item.selection_reason == "user_defined:natalino_fallback" for item in plan)
+
+
 def test_weekly_rotation_closes_every_day_and_preserves_weekly_quota() -> None:
     policy = _legacy_policy()
     monday = date(2026, 8, 10)

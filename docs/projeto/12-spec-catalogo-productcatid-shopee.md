@@ -362,8 +362,13 @@ matriz feminina de 46 productCatId e quotas
 - Itens sem snapshot permanecem `MISSING`; itens com snapshot anterior ao
   cutoff ficam `STALE`.
 - O refresh real deve ocorrer antes da geracao do plano do dia seguinte.
-- O plano seguinte so pode ser persistido quando todas as quotas puderem ser
-  preenchidas com itens `FRESH`.
+- O plano seguinte deve ser persistido com o total diario sempre que houver
+  candidatos elegiveis e `FRESH` suficientes para fechar o total.
+- A quota suplementar `natalino` e uma excecao de melhor esforco: quando seus
+  candidatos forem insuficientes, o planner completa as vagas com candidatos
+  gerais elegiveis e `FRESH`, registra
+  `selection_reason='user_defined:natalino_fallback'` e preserva o bloco de
+  janelas.
 - Se importacao, refresh ou planner falhar, nao deve existir plano parcial. O
   estado anterior deve poder ser restaurado a partir do historico do cutover.
 

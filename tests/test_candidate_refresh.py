@@ -373,6 +373,40 @@ def test_hybrid_refresh_reserves_supplemental_natalino_quota() -> None:
     ]
 
 
+def test_hybrid_refresh_falls_back_when_supplemental_quota_is_short() -> None:
+    base = replace(
+        _candidate(1),
+        product_cat_id=10,
+        selection_mode="productCatId",
+        commercial_score=Decimal("10"),
+    )
+    natal = replace(
+        _candidate(2),
+        primary_subniche="natalino",
+        subniches=("natalino",),
+        selection_mode="user_defined",
+        product_cat_id=None,
+        commercial_score=Decimal("100"),
+    )
+    fallback = replace(
+        _candidate(3),
+        product_cat_id=11,
+        selection_mode="productCatId",
+        commercial_score=Decimal("90"),
+    )
+
+    selected = select_productcatid_refresh_candidates(
+        [base, natal, fallback],
+        quotas=(ProductCategoryQuota(10, 1),),
+        daily_total=3,
+        limit=3,
+        supplemental_subniche_quotas={"natalino": 2},
+    )
+
+    assert [item.item_id for item in selected] == [1, 2, 3]
+    assert selected[-1].selection_bucket == "hybrid_reserve"
+
+
 def test_product_offer_response_without_node_is_inconclusive() -> None:
     response = {"data": {"productOfferV2": {"nodes": [], "pageInfo": {"page": 1}}}}
 

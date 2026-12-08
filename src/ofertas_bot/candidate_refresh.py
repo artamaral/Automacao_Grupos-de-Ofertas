@@ -416,11 +416,6 @@ def select_productcatid_refresh_candidates(
             ),
         )
         chosen = candidates_for_subniche[:quota]
-        if len(chosen) != quota:
-            raise CandidateRefreshError(
-                f"insufficient candidates for supplemental quota {subniche}: "
-                f"missing {quota - len(chosen)}"
-            )
         for candidate in chosen:
             selected_ids.add((candidate.marketplace, candidate.item_id))
             selected.append(replace(candidate, selection_bucket="natalino_fixed"))

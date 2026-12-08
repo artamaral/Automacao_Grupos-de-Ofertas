@@ -1,5 +1,23 @@
 # Decisoes Tecnicas
 
+## 2026-12-08 - Quota suplementar natalina em modo melhor esforco
+
+Decisao:
+
+- a falta de candidatos natalinos nao deve interromper o refresh nem impedir a
+  geracao do plano diario;
+- preencher a diferenca com candidatos gerais elegiveis e `FRESH`, preservando
+  o total diario, o sequenciamento e as travas de qualidade;
+- registrar o desvio em `selection_reason='user_defined:natalino_fallback'`;
+- continuar falhando somente quando nao houver candidatos suficientes para
+  fechar o total diario sem criar plano parcial.
+
+Motivo:
+
+- uma quota editorial suplementar nao pode derrubar toda a cadeia operacional;
+- manter o plano completo permite que o n8n consuma a fila disponivel, enquanto
+  o desvio permanece auditavel no Supabase.
+
 ## 2026-09-18 - Piso unico de rating para elegibilidade operacional
 
 Decisao:
