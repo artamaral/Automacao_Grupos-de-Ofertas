@@ -21,7 +21,14 @@ class SupabaseShopeeTrackingStore:
         url = os.getenv("SUPABASE_DB_URL", "").strip()
         if not url:
             raise ValueError("SUPABASE_DB_URL is required")
-        return cls(psycopg.connect(url, autocommit=True, row_factory=dict_row))
+        return cls(
+            psycopg.connect(
+                url,
+                connect_timeout=15,
+                autocommit=True,
+                row_factory=dict_row,
+            )
+        )
 
     def close(self) -> None:
         self.connection.close()

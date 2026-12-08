@@ -172,6 +172,8 @@ quando uma chamada falhar ou um item cair na revalidacao.
 Variaveis operacionais do wrapper:
 
 - `REFRESH_TIMEOUT_SEC=900` limita a duracao do refresh sem bloquear a fila;
+- `TRACKING_TIMEOUT_SEC=900` limita a geracao de links sem deixar o service
+  pendurado em uma conexao externa;
 - `AUTO_CONFIRM_UNAVAILABLE_ENABLED=true` ativa a pos-etapa automatica;
 - `AUTO_CONFIRM_UNAVAILABLE_MIN_NO_NODE_ATTEMPTS=2` exige recorrencia antes da
   confirmacao automatica;
