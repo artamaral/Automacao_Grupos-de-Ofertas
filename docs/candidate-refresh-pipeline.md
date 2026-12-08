@@ -114,12 +114,14 @@ OnCalendar=*-*-* 06:30:00 America/Sao_Paulo
 ```
 
 O wrapper usa um unico `flock` durante toda a cadeia, preserva os artefatos
-locais, executa o refresh real, gera os links de tracking Shopee e, por padrao,
-roda um pos-processo que confirma
+locais, executa o refresh real com timeout de 15 minutos por padrao, gera os
+links de tracking Shopee e, por padrao, roda um pos-processo que confirma
 automaticamente itens com `no_node` recorrente. Depois dessa pos-etapa, ou
 diretamente depois do refresh quando ela esta desabilitada, o wrapper persiste
-o plano de 140 slots por `product_cat_id`. Qualquer erro impede as etapas seguintes e deixa o
-service com falha. O limite padrao de recorrencia e
+o plano de 140 slots por `product_cat_id`. Se o refresh ou a pos-etapa falhar,
+o wrapper registra um aviso e continua com candidatos persistidos; somente
+falha ao impedir a geracao da fila, tracking ou etapas posteriores. O limite
+padrao de recorrencia e
 `AUTO_CONFIRM_UNAVAILABLE_MIN_NO_NODE_ATTEMPTS=2`.
 
 ```bash
@@ -169,6 +171,7 @@ quando uma chamada falhar ou um item cair na revalidacao.
 
 Variaveis operacionais do wrapper:
 
+- `REFRESH_TIMEOUT_SEC=900` limita a duracao do refresh sem bloquear a fila;
 - `AUTO_CONFIRM_UNAVAILABLE_ENABLED=true` ativa a pos-etapa automatica;
 - `AUTO_CONFIRM_UNAVAILABLE_MIN_NO_NODE_ATTEMPTS=2` exige recorrencia antes da
   confirmacao automatica;

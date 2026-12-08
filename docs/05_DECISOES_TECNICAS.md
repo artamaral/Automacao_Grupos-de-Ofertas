@@ -11,6 +11,8 @@ Decisao:
 - registrar o desvio em `selection_reason='user_defined:natalino_fallback'`;
 - continuar falhando somente quando nao houver candidatos suficientes para
   fechar o total diario sem criar plano parcial.
+- tratar refresh e pos-etapa de confirmacao como best-effort, com timeout e
+  continuidade para planner, tracking e fila usando candidatos persistidos.
 
 Motivo:
 
